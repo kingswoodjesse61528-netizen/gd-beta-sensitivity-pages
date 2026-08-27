@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>β 敏感性测算</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;900&display=swap"
+  rel="stylesheet"
+/>
+
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --surface-raised: #ffffff;
+    --ink-primary: #0b0b0b;
+    --ink-secondary: #52514e;
+    --ink-muted: #898781;
+    --gridline: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11, 11, 11, 0.1);
+    --accent: #2a78d6;
+    --accent-soft: #eaf1fb;
+    --series-2: #eb6834;
+    --series-2-soft: #fdeee6;
+    --status-good: #0ca30c;
+    --status-critical: #d03b3b;
+    --status-good-soft: #e8f6e8;
+    --status-critical-soft: #fbeaea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --surface-raised: #212120;
+      --ink-primary: #ffffff;
+      --ink-secondary: #c3c2b7;
+      --ink-muted: #898781;
+      --gridline: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255, 255, 255, 0.1);
+      --accent: #3987e5;
+      --accent-soft: #16283e;
+      --series-2: #d95926;
+      --series-2-soft: #3a2117;
+      --status-good: #0ca30c;
+      --status-critical: #e66767;
+      --status-good-soft: #12281a;
+      --status-critical-soft: #331616;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-raised: #212120;
+    --ink-primary: #ffffff;
+    --ink-secondary: #c3c2b7;
+    --ink-muted: #898781;
+    --gridline: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255, 255, 255, 0.1);
+    --accent: #3987e5;
+    --accent-soft: #16283e;
+    --series-2: #d95926;
+    --series-2-soft: #3a2117;
+    --status-good: #0ca30c;
+    --status-critical: #e66767;
+    --status-good-soft: #12281a;
+    --status-critical-soft: #331616;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink-primary);
+    font-family: "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+  }
+  h1, h2, h3 { text-wrap: balance; margin: 0; }
+  table { font-variant-numeric: tabular-nums; }
+
+  .shell {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+  }
+
+  header.top {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  header.top .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  header.top h1 {
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .disclaimer {
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13.5px;
+    color: var(--ink-secondary);
+  }
+  .disclaimer strong { color: var(--ink-primary); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 22px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    aside.panel { position: static !important; }
+  }
+
+  aside.panel {
+    position: sticky;
+    top: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  aside.panel h2 {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+  .field-label .val {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+  .field input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .field input[type="number"], .field select {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+    color: var(--ink-primary);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 10.5px;
+    padding: 1px 7px;
+    border-radius: 20px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    width: fit-content;
+  }
+  .tag.assumption { background: var(--series-2-soft); color: var(--series-2); }
+  .tag.real { background: var(--accent-soft); color: var(--accent); }
+
+  .rrange { display: flex; gap: 8px; }
+  .rrange input { width: 100%; }
+
+  button.resample {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font: inherit;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.resample:hover { filter: brightness(1.08); }
+  button.resample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hint { font-size: 11.5px; color: var(--ink-muted); }
+
+  main.content { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .card .sub { font-size: 12.5px; color: var(--ink-muted); margin-bottom: 14px; }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .stat-tile {
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+  }
+  .stat-tile .k { font-size: 11px; color: var(--ink-muted); margin-bottom: 2px; }
+  .stat-tile .v { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .sweet-spot {
+    background: var(--accent-soft);
+    border-radius: 9px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: var(--ink-primary);
+  }
+  .sweet-spot b { color: var(--accent); }
+
+  .table-scroll { overflow-x: auto; }
+  table.results { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+  table.results th, table.results td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--gridline);
+    white-space: nowrap;
+  }
+  table.results th { color: var(--ink-muted); font-weight: 600; font-size: 11.5px; }
+  table.results th:first-child, table.results td:first-child { text-align: left; }
+  table.results tbody tr:hover { background: var(--accent-soft); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .dot.good { background: var(--status-good); }
+  .dot.critical { background: var(--status-critical); }
+
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 760px) {
+    .chart-grid { grid-template-columns: 1fr; }
+  }
+  .chart-wrap { overflow-x: auto; }
+  svg.chart { width: 100%; height: auto; min-width: 320px; }
+  .axis-label { fill: var(--ink-muted); font-size: 11px; }
+  .tick-label { fill: var(--ink-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .gridline { stroke: var(--gridline); stroke-width: 1; }
+  .baseline { stroke: var(--baseline); stroke-width: 1; }
+  .mark-point { cursor: default; }
+  .direct-label { fill: var(--ink-secondary); font-size: 10.5px; }
+
+  .cards-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 760px) {
+    .cards-2col { grid-template-columns: 1fr; }
+  }
+  .datacard {
+    border-radius: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+  }
+  .datacard.real { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+  .datacard.assumption { background: var(--series-2-soft); border-color: color-mix(in srgb, var(--series-2) 30%, var(--border)); }
+  .datacard h3 { font-size: 13.5px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .datacard ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 8px; }
+  .datacard li b { color: var(--ink-primary); }
+
+  footer.disclaimer-foot {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <header class="top">
+    <div class="eyebrow">两阶段随机规划 · Bootstrap + CVaR</div>
+    <h1>广东电力零售中长期合同覆盖比例 β 敏感性测算</h1>
+    <div class="disclaimer">
+      <strong>探索性工具,非交易指令。</strong>
+      拖动左侧参数,实时看不同风险偏好(β)下的最优中长期合同覆盖率 r* 怎么变。
+      灰底数据来自广东电力交易中心官方披露(不可编辑),橙底为需要你核实的假设值。
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="panel" id="panel">
+      <div>
+        <h2>假设参数</h2>
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <span>年度合约价<span class="tag real" style="margin-left:6px;">真实数据,可调</span></span>
+          <span class="val" id="v-annualPrice">372.14</span>
+        </div>
+        <input type="number" id="annualPrice" value="372.14" step="0.01" />
+        <div class="hint">默认 = 2026 年度双边协商真实成交均价(元/MWh)</div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <span>零售加价<span class="tag assumption" style="margin-left:6px;">假设</span></span>
+          <span class="val" id="v-retailMarkup">35</span>
+        </div>
+        <input type="range" id="retailMarkup" min="0" max="100" step="1" value="35" />
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <span>负荷预测偏差标准差<span class="tag assumption" style="margin-left:6px;">假设</span></span>
+          <span class="val" id="v-loadStd">6%</span>
+        </div>
+        <input type="range" id="loadStd" min="0" max="20" step="0.5" value="6" />
+      </div>
+
+      <div class="field">
+        <div class="field-label"><span>CVaR 置信水平</span></div>
+        <select id="cvarConf">
+          <option value="0.80">80%(最差20%场景)</option>
+          <option value="0.90" selected>90%(最差10%场景)</option>
+          <option value="0.95">95%(最差5%场景)</option>
+          <option value="0.99">99%(最差1%场景)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="field-label"><span>Bootstrap 场景数</span></div>
+        <select id="nScenarios">
+          <option value="1000">1000</option>
+          <option value="2000">2000</option>
+          <option value="3000" selected>3000</option>
+          <option value="5000">5000</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="field-label"><span>r 扫描区间</span></div>
+        <div class="rrange">
+          <input type="number" id="rMin" value="50" min="0" max="100" step="1" />
+          <input type="number" id="rMax" value="130" min="100" max="200" step="1" />
+        </div>
+        <div class="hint">单位:%(覆盖率下限-上限)</div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">
+          <span>随机种子</span>
+          <span class="val" id="v-seed">42</span>
+        </div>
+        <input type="number" id="seed" value="42" />
+        <button class="resample" id="resampleBtn" type="button">🎲 重新抽样</button>
+        <div class="hint">只换种子重新 Bootstrap,看 CVaR 随样本波动多少 —— 这正体现了 20 个月真实样本量偏小带来的估计噪声。</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section class="card">
+        <h2>真实历史价格 · 描述性统计</h2>
+        <div class="sub" id="statsSub">现货月度均价 / 月度中长期成交价,来源:广东电力交易中心官方月报与 gdpower 历史结算数据</div>
+        <div class="stat-row" id="statsRow"></div>
+      </section>
+
+      <section class="card">
+        <h2>甜点区(当前参数下的最陡拐点)</h2>
+        <div class="sweet-spot" id="sweetSpot"></div>
+      </section>
+
+      <section class="card">
+        <h2>β 敏感性结果</h2>
+        <div class="sub">目标函数 (1-β)·E[Profit] + β·CVaR 在每个 β 下的最优覆盖率 r*</div>
+        <div class="table-scroll">
+          <table class="results">
+            <thead>
+              <tr>
+                <th>β</th><th>r*</th><th>E[Profit]</th><th>CVaR</th><th>std</th><th>Δ%(vs β=0)</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>图表</h2>
+        <div class="chart-grid">
+          <div>
+            <div class="sub" style="margin-bottom:8px;">利润-风险有效前沿</div>
+            <div class="chart-wrap"><svg class="chart" id="chartFrontier" viewBox="0 0 520 360"></svg></div>
+          </div>
+          <div>
+            <div class="sub" style="margin-bottom:8px;">β vs 最优覆盖率 r*</div>
+            <div class="chart-wrap"><svg class="chart" id="chartCoverage" viewBox="0 0 520 360"></svg></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="cards-2col">
+        <div class="datacard real">
+          <h3>✅ 真实数据清单</h3>
+          <ul>
+            <li><b>月度中长期成交价</b> —— 44 个月(2023-01~2026-08),来源广东电力交易中心官方月报,已核对 2023-01=534.6 厘/千瓦时与原文一致</li>
+            <li><b>现货月度均价</b> —— 20 个月(2025-01~2026-08)真实观测,来自 gdpower 项目历史小时级结算数据聚合,2023-2024 年数据因现货市场运行日报为图片格式无法可靠提取,未纳入 Bootstrap 样本</li>
+            <li><b>年度合约价</b> —— 已核对 2026 年值 372.14 与官方通报"2026年度双边协商成交均价372.14厘/千瓦时"一致</li>
+          </ul>
+        </div>
+        <div class="datacard assumption">
+          <h3>⚠️ 假设参数清单</h3>
+          <ul>
+            <li><b>零售加价</b> —— 未核实,示例值,建议替换为实际执行的售电套餐加价</li>
+            <li><b>负荷预测偏差标准差</b> —— 行业经验默认值,本地无该客户组合的真实历史预测误差数据</li>
+            <li><b>预测负荷规模</b> —— 归一化为 1000(任意单位),不影响 r* 相对结构</li>
+          </ul>
+        </div>
+      </section>
+
+      <footer class="disclaimer-foot">
+        本工具用于理解 β-合同结构关系曲线形状,不构成可直接执行的交易指令。现货 Bootstrap 仅基于 20 个真实月度观测,尾部风险(CVaR)估计的代表性有限。
+      </footer>
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ============ 真实数据(不可编辑) ============
+  const REAL_SPOT_PRICES = [308.76,347.06,360.63,350.33,323.86,285.32,312.93,272.54,
+    297.06,339.49,256.42,317.23,334.26,254.00,357.37,531.75,402.32,447.56,371.29,401.74];
+
+  const REAL_MONTHLY_PRICES = [534.6,531.5,525.6,538.41,548.31,525.86,517.07,500.62,472.82,
+    481.92,479.19,498.65,485.07,432.83,458.05,427.77,426.95,406.34,402.81,402.22,405.86,
+    398.95,399.12,401.21,372.94,373.32,377.51,377.75,372.44,372.70,372.39,372.58,372.51,
+    372.36,372.41,372.54,372.84,372.48,372.14,372.45,438.32,401.34,487.77,409.55];
+
+  const FORECAST_LOAD = 1000.0;
+
+  // ============ 可复现的伪随机数生成器 ============
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function boxMullerNormal(rng, mean, std) {
+    let u1 = 0;
+    while (u1 === 0) u1 = rng();
+    const u2 = rng();
+    const z0 = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    return mean + z0 * std;
+  }
+
+  // ============ 核心两阶段随机规划逻辑(与 beta_sensitivity.py 一一对应) ============
+  function generateScenarios(params) {
+    const rng = mulberry32(params.seed);
+    const n = params.nScenarios;
+    const spotPrices = new Array(n);
+    const actualLoads = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const idx = Math.floor(rng() * REAL_SPOT_PRICES.length);
+      spotPrices[i] = REAL_SPOT_PRICES[idx];
+      const noise = boxMullerNormal(rng, 0, params.loadStd);
+      actualLoads[i] = FORECAST_LOAD * (1 + noise);
+    }
+    return { spotPrices, actualLoads };
+  }
+
+  function profit(r, scenarios, params) {
+    const retailPrice = params.annualPrice + params.retailMarkup;
+    const n = scenarios.spotPrices.length;
+    const profits = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const ep = scenarios.actualLoads[i] - r * FORECAST_LOAD;
+      const retailRevenue = retailPrice * scenarios.actualLoads[i];
+      const mltCost = params.annualPrice * r * FORECAST_LOAD;
+      const spotNetCost = scenarios.spotPrices[i] * ep;
+      profits[i] = retailRevenue - mltCost - spotNetCost;
+    }
+    return profits;
+  }
+
+  function quantile(sortedArr, q) {
+    const pos = (sortedArr.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    if (sortedArr[base + 1] !== undefined) {
+      return sortedArr[base] + rest * (sortedArr[base + 1] - sortedArr[base]);
+    }
+    return sortedArr[base];
+  }
+
+  function cvar(profits, confidence) {
+    const sorted = [...profits].sort((a, b) => a - b);
+    const threshold = quantile(sorted, 1 - confidence);
+    const tail = sorted.filter((p) => p <= threshold);
+    return tail.reduce((a, b) => a + b, 0) / tail.length;
+  }
+
+  function mean(arr) { return arr.reduce((a, b) => a + b, 0) / arr.length; }
+  function std(arr) {
+    const m = mean(arr);
+    return Math.sqrt(arr.reduce((a, b) => a + (b - m) ** 2, 0) / arr.length);
+  }
+  function skewness(arr) {
+    const m = mean(arr);
+    const s = std(arr);
+    const n = arr.length;
+    const m3 = arr.reduce((a, b) => a + (b - m) ** 3, 0) / n;
+    return m3 / Math.pow(s, 3);
+  }
+
+  function descriptiveStats(arr, thresholdMultiplier) {
+    const m = mean(arr);
+    const s = std(arr);
+    const threshold = m + thresholdMultiplier * s;
+    const highFreq = arr.filter((x) => x > threshold).length / arr.length;
+    return { n: arr.length, mean: m, std: s, max: Math.max(...arr), min: Math.min(...arr),
+      skew: skewness(arr), threshold, highFreq };
+  }
+
+  function sweepR(scenarios, params) {
+    const rows = [];
+    for (let r = params.rMin; r <= params.rMax + 1e-9; r += params.rStep) {
+      const rRounded = Math.round(r * 10000) / 10000;
+      const p = profit(rRounded, scenarios, params);
+      rows.push({ r: rRounded, eProfit: mean(p), cvar90: cvar(p, params.cvarConf), std: std(p) });
+    }
+    return rows;
+  }
+
+  function solveBetaSensitivity(rSweep) {
+    const rows = [];
+    let baseline = null;
+    for (let beta = 0; beta <= 1.0 + 1e-9; beta += 0.1) {
+      const betaRounded = Math.round(beta * 100) / 100;
+      let best = null, bestObj = -Infinity;
+      for (const row of rSweep) {
+        const obj = (1 - betaRounded) * row.eProfit + betaRounded * row.cvar90;
+        if (obj > bestObj) { bestObj = obj; best = row; }
+      }
+      if (baseline === null) baseline = best.eProfit;
+      rows.push({
+        beta: betaRounded, rStar: best.r, eProfit: best.eProfit,
+        cvar90: best.cvar90, std: best.std,
+        pctChange: (best.eProfit - baseline) / baseline,
+      });
+    }
+    return rows;
+  }
+
+  function findSweetSpot(betaResult) {
+    let maxJump = -1, at = 0;
+    for (let i = 1; i < betaResult.length; i++) {
+      const jump = Math.abs(betaResult[i].rStar - betaResult[i - 1].rStar);
+      if (jump > maxJump) { maxJump = jump; at = i; }
+    }
+    return { from: betaResult[at - 1], to: betaResult[at], jump: maxJump };
+  }
+
+  // ============ 参数读取 ============
+  function readParams() {
+    return {
+      annualPrice: parseFloat(document.getElementById("annualPrice").value),
+      retailMarkup: parseFloat(document.getElementById("retailMarkup").value),
+      loadStd: parseFloat(document.getElementById("loadStd").value) / 100,
+      cvarConf: parseFloat(document.getElementById("cvarConf").value),
+      nScenarios: parseInt(document.getElementById("nScenarios").value, 10),
+      seed: parseInt(document.getElementById("seed").value, 10) || 0,
+      rMin: parseFloat(document.getElementById("rMin").value) / 100,
+      rMax: parseFloat(document.getElementById("rMax").value) / 100,
+      rStep: 0.02,
+    };
+  }
+
+  function syncLabels() {
+    document.getElementById("v-annualPrice").textContent =
+      parseFloat(document.getElementById("annualPrice").value).toFixed(2);
+    document.getElementById("v-retailMarkup").textContent =
+      document.getElementById("retailMarkup").value;
+    document.getElementById("v-loadStd").textContent =
+      document.getElementById("loadStd").value + "%";
+    document.getElementById("v-seed").textContent =
+      document.getElementById("seed").value;
+  }
+
+  // ============ 渲染:真实数据统计 ============
+  function renderStats() {
+    const spot = descriptiveStats(REAL_SPOT_PRICES, 1.5);
+    const monthly = descriptiveStats(REAL_MONTHLY_PRICES, 1.5);
+    const rows = [
+      ["现货月度均价 (n=" + spot.n + ")", spot],
+      ["月度中长期成交价 (n=" + monthly.n + ")", monthly],
+    ];
+    const el = document.getElementById("statsRow");
+    el.innerHTML = "";
+    for (const [label, d] of rows) {
+      el.innerHTML += `
+        <div class="stat-tile">
+          <div class="k">${label}</div>
+          <div class="v">${d.mean.toFixed(1)} <span style="font-size:11px;color:var(--ink-muted);font-weight:400;">均值</span></div>
+          <div class="k" style="margin-top:6px;">std ${d.std.toFixed(1)} · 偏度 ${d.skew.toFixed(2)} · 高价月份 ${(d.highFreq * 100).toFixed(0)}%</div>
+        </div>`;
+    }
+  }
+
+  // ============ 渲染:结果表格 ============
+  function renderTable(betaResult) {
+    const body = document.getElementById("resultsBody");
+    body.innerHTML = betaResult.map((row) => {
+      const cvarPositive = row.cvar90 >= 0;
+      const dotClass = cvarPositive ? "good" : "critical";
+      const cvarColor = cvarPositive ? "var(--status-good)" : "var(--status-critical)";
+      return `<tr>
+        <td>${row.beta.toFixed(1)}</td>
+        <td><b>${(row.rStar * 100).toFixed(0)}%</b></td>
+        <td>${row.eProfit.toFixed(0)}</td>
+        <td><span class="chip"><span class="dot ${dotClass}"></span><span style="color:${cvarColor}">${row.cvar90.toFixed(0)}</span></span></td>
+        <td>${row.std.toFixed(0)}</td>
+        <td>${row.pctChange >= 0 ? "+" : ""}${(row.pctChange * 100).toFixed(1)}%</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderSweetSpot(betaResult) {
+    const s = findSweetSpot(betaResult);
+    const el = document.getElementById("sweetSpot");
+    if (s.jump < 0.02) {
+      el.innerHTML = `当前参数下 r* 随 β 变化平缓,没有明显的单点跳变——曲线接近线性过渡。`;
+      return;
+    }
+    el.innerHTML = `当前参数下,<b>β=${s.from.beta.toFixed(1)} → ${s.to.beta.toFixed(1)}</b> 之间是最陡的拐点:
+      最优覆盖率从 <b>${(s.from.rStar * 100).toFixed(0)}%</b> 跳到 <b>${(s.to.rStar * 100).toFixed(0)}%</b>,
+      CVaR 从 ${s.from.cvar90.toFixed(0)} 变为 ${s.to.cvar90.toFixed(0)},
+      期望利润变化 ${((s.to.eProfit - s.from.eProfit) / s.from.eProfit * 100).toFixed(1)}%。
+      只要风险规避权重跨过这个区间,最优策略就会从"贴着覆盖率下限"迅速转向"接近满覆盖"。`;
+  }
+
+  // ============ 渲染:SVG 折线图(通用) ============
+  function renderLineChart(svgEl, points, opts) {
+    const W = 520, H = 360, padL = 56, padR = 20, padT = 20, padB = 46;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    let xMin = Math.min(...xs), xMax = Math.max(...xs);
+    let yMin = Math.min(...ys), yMax = Math.max(...ys);
+    if (xMin === xMax) { xMin -= 1; xMax += 1; }
+    if (yMin === yMax) { yMin -= 1; yMax += 1; }
+    const xPad = (xMax - xMin) * 0.08, yPad = (yMax - yMin) * 0.12;
+    xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
+
+    const sx = (x) => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+    const sy = (y) => padT + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
+
+    let svg = "";
+    // gridlines (5 horizontal)
+    const yTicks = 5;
+    for (let i = 0; i <= yTicks; i++) {
+      const yVal = yMin + (i / yTicks) * (yMax - yMin);
+      const yPix = sy(yVal);
+      svg += `<line class="gridline" x1="${padL}" y1="${yPix}" x2="${W - padR}" y2="${yPix}" />`;
+      svg += `<text class="tick-label" x="${padL - 8}" y="${yPix + 3}" text-anchor="end">${opts.formatY(yVal)}</text>`;
+    }
+    const xTicks = 5;
+    for (let i = 0; i <= xTicks; i++) {
+      const xVal = xMin + (i / xTicks) * (xMax - xMin);
+      const xPix = sx(xVal);
+      svg += `<text class="tick-label" x="${xPix}" y="${H - padB + 16}" text-anchor="middle">${opts.formatX(xVal)}</text>`;
+    }
+    svg += `<line class="baseline" x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" />`;
+    svg += `<line class="baseline" x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" />`;
+
+    // axis labels
+    svg += `<text class="axis-label" x="${padL + plotW / 2}" y="${H - 6}" text-anchor="middle">${opts.xLabel}</text>`;
+    svg += `<text class="axis-label" transform="translate(14 ${padT + plotH / 2}) rotate(-90)" text-anchor="middle">${opts.yLabel}</text>`;
+
+    // line
+    const path = points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ");
+    svg += `<polyline points="${path}" fill="none" stroke="${opts.color}" stroke-width="2.5" stroke-linejoin="round" />`;
+
+    // points + selective labels
+    points.forEach((p, i) => {
+      const cx = sx(p.x), cy = sy(p.y);
+      svg += `<circle class="mark-point" cx="${cx}" cy="${cy}" r="4.5" fill="${opts.color}" stroke="var(--surface)" stroke-width="1.5"><title>${opts.tooltip(p)}</title></circle>`;
+      if (opts.labelIdx && opts.labelIdx.has(i)) {
+        svg += `<text class="direct-label" x="${cx + 7}" y="${cy - 7}">${opts.formatLabel(p)}</text>`;
+      }
+    });
+
+    svgEl.innerHTML = svg;
+  }
+
+  function renderCharts(betaResult) {
+    const frontierPoints = betaResult.map((r) => ({ x: r.cvar90, y: r.eProfit, beta: r.beta }));
+    const labelIdx = new Set();
+    const seen = new Set();
+    betaResult.forEach((r, i) => {
+      const key = Math.round(r.rStar * 100);
+      if (!seen.has(key)) { seen.add(key); labelIdx.add(i); }
+    });
+    renderLineChart(document.getElementById("chartFrontier"), frontierPoints, {
+      color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2a78d6",
+      xLabel: "CVaR(最差场景平均利润)",
+      yLabel: "期望利润 E[Profit]",
+      formatX: (v) => Math.round(v).toLocaleString(),
+      formatY: (v) => Math.round(v).toLocaleString(),
+      formatLabel: (p) => "β=" + p.beta.toFixed(1),
+      tooltip: (p) => `β=${p.beta.toFixed(1)}  CVaR=${Math.round(p.x)}  E[Profit]=${Math.round(p.y)}`,
+      labelIdx,
+    });
+
+    const coveragePoints = betaResult.map((r) => ({ x: r.beta, y: r.rStar * 100, beta: r.beta }));
+    const seriesColor = getComputedStyle(document.documentElement).getPropertyValue("--series-2").trim() || "#eb6834";
+    renderLineChart(document.getElementById("chartCoverage"), coveragePoints, {
+      color: seriesColor,
+      xLabel: "β (风险规避权重)",
+      yLabel: "最优覆盖率 r* (%)",
+      formatX: (v) => v.toFixed(1),
+      formatY: (v) => Math.round(v) + "%",
+      formatLabel: () => "",
+      tooltip: (p) => `β=${p.beta.toFixed(1)}  r*=${p.y.toFixed(0)}%`,
+      labelIdx: new Set(),
+    });
+  }
+
+  // ============ 主流程 ============
+  let debounceTimer = null;
+  function recompute() {
+    syncLabels();
+    const params = readParams();
+    const scenarios = generateScenarios(params);
+    const rSweep = sweepR(scenarios, params);
+    const betaResult = solveBetaSensitivity(rSweep);
+    renderTable(betaResult);
+    renderSweetSpot(betaResult);
+    renderCharts(betaResult);
+  }
+
+  function scheduleRecompute() {
+    syncLabels();
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(recompute, 200);
+  }
+
+  function init() {
+    renderStats();
+    const panel = document.getElementById("panel");
+    panel.querySelectorAll("input, select").forEach((el) => {
+      el.addEventListener("input", scheduleRecompute);
+      el.addEventListener("change", scheduleRecompute);
+    });
+    document.getElementById("resampleBtn").addEventListener("click", () => {
+      const newSeed = Math.floor(Math.random() * 1000000);
+      document.getElementById("seed").value = newSeed;
+      recompute();
+    });
+    recompute();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
